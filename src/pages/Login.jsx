@@ -15,7 +15,7 @@ const LoginPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
-  const { setUser, login } = useAuth();
+  const { setUser } = useAuth();
 
   const handleUserTypeChange = (type) => {
     setUserType(type);
@@ -37,86 +37,58 @@ const LoginPage = () => {
 
     const { username, password, confirmPassword, fullName } = formData;
 
-    // Common mock users data for both signup and login
-    const mockUsers = [
-      { id: 1, username: 'admin', password: 'admin123', role: 'admin', name: 'Admin User' },
-      { id: 2, username: 'manager', password: 'manager123', role: 'manager', name: 'Manager User' },
-      { id: 3, username: 'employee', password: 'employee123', role: 'employee', name: 'Employee User' },
-      { id: 4, username: 'superadmin', password: 'superadmin123', role: 'admin', name: 'Super Admin User' }
-    ];
-
     try {
       if (isSignup) {
-        // Signup validation
-        if (!fullName) {
-          throw new Error('Full name is required for signup');
-        }
-        if (password !== confirmPassword) {
-          throw new Error('Passwords do not match');
+        if (!fullName) throw new Error('Full name is required for signup');
+        if (password !== confirmPassword) throw new Error('Passwords do not match');
+
+        const res = await fetch('http://localhost:8080/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username,
+            password,
+            fullName,
+            role: userType
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(typeof data === 'string' ? data : (data.message || 'Signup failed'));
         }
 
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        // Check if username already exists
-        const userExists = mockUsers.some(u => u.username === username);
-        if (userExists) {
-          throw new Error('Username already exists! Please try logging in.');
-        }
-
-        // Create new user
-        const newUser = {
-          id: mockUsers.length + 1,
-          username,
-          password,
-          role: userType,
-          name: fullName
-        };
-        
-        setUser(newUser);
+        setUser(data);
         navigate('/');
       } else {
-        // Login logic
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        // Use AuthContext's login method
-        const isLoggedIn = login(username, password);
-        if (!isLoggedIn) {
-          throw new Error('Invalid username or password!');
+        const res = await fetch('http://localhost:8080/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        if (!res.ok) {
+          const errorText = await res.text();
+          throw new Error(errorText || 'Login failed');
         }
 
-        // Get the current user from AuthContext
-        const currentUser = { username, role: userType };
-        setUser(currentUser);
+        const data = await res.json();
+        setUser(data);
         navigate('/');
       }
     } catch (err) {
-      setError(err.message);
-      setIsSignup(false);
+      console.error('Login/Signup Error:', err);
+      setError(err.message || 'Something went wrong');
+      if (isSignup) setIsSignup(false);
     } finally {
       setIsLoading(false);
     }
   };
 
   const userTypes = [
-    {
-      id: 'manager',
-      label: 'Manager',
-      icon: '🧑‍💼',
-      description: 'Manage projects and teams'
-    },
-    {
-      id: 'employee',
-      label: 'Employee',
-      icon: '👷‍♂️',
-      description: 'Work on assigned tasks'
-    },
-    {
-      id: 'admin',
-      label: 'Admin',
-      icon: '🛡️',
-      description: 'Platform administrator'
-    }
+    { id: 'manager', label: 'Manager', icon: '🧑‍💼', description: 'Manage projects and teams' },
+    { id: 'employee', label: 'Employee', icon: '👷‍♂️', description: 'Work on assigned tasks' },
+    { id: 'admin', label: 'Admin', icon: '🛡️', description: 'Platform administrator' }
   ];
 
   return (
@@ -133,11 +105,7 @@ const LoginPage = () => {
           </p>
         </div>
 
-        {error && (
-          <div className="error-message">
-            {error}
-          </div>
-        )}
+        {error && <div className="error-message">{error}</div>}
 
         <div className="user-type-selector">
           {userTypes.map((type) => (
@@ -210,22 +178,13 @@ const LoginPage = () => {
             </div>
           )}
 
-          <button
-            type="submit"
-            className="login-submit"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <span>{isSignup ? 'Creating Account...' : 'Signing In...'}</span>
-            ) : (
-              <span>
-                {isSignup ? 'Create Account as' : 'Sign In as'} {userTypes.find(t => t.id === userType)?.label}
-              </span>
-            )}
+          <button type="submit" className="login-submit" disabled={isLoading}>
+            {isLoading
+              ? (isSignup ? 'Creating Account...' : 'Signing In...')
+              : `${isSignup ? 'Create Account as' : 'Sign In as'} ${userTypes.find(t => t.id === userType)?.label}`}
           </button>
         </form>
 
-        {/* Demo Credentials Card */}
         <div className="mt-4 text-center">
           <div className="glass-card p-3">
             <h6 className="text-white mb-3">Demo Credentials</h6>
@@ -240,20 +199,14 @@ const LoginPage = () => {
         <div className="auth-switch">
           <p>
             {isSignup ? 'Already have an account?' : "Don't have an account?"}
-            <button
-              type="button"
-              className="switch-btn"
-              onClick={() => setIsSignup(!isSignup)}
-            >
+            <button type="button" className="switch-btn" onClick={() => setIsSignup(!isSignup)}>
               {isSignup ? 'Sign In' : 'Sign Up'}
             </button>
           </p>
         </div>
 
         <div className="login-footer">
-          <Link to="/" className="back-to-home">
-            ← Back to Home
-          </Link>
+          <Link to="/" className="back-to-home">← Back to Home</Link>
         </div>
       </div>
 
@@ -261,12 +214,8 @@ const LoginPage = () => {
         <div className="modal">
           <div className="modal-content">
             <div className="loading-animation">
-              <div>
-                {userTypes.find(t => t.id === userType)?.icon}
-              </div>
-              <div>
-                {isSignup ? 'Creating your account...' : 'Signing you in...'}
-              </div>
+              <div>{userTypes.find(t => t.id === userType)?.icon}</div>
+              <div>{isSignup ? 'Creating your account...' : 'Signing you in...'}</div>
             </div>
           </div>
         </div>

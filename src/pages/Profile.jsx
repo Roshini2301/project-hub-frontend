@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
-import { 
-  User, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Calendar, 
-  Edit2, 
+import {
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Calendar,
+  Edit2,
   Camera,
   Award,
   TrendingUp,
@@ -15,18 +16,44 @@ import {
 } from 'lucide-react';
 
 const Profile = () => {
-  const { user } = useAuth();
+  const { user } = useAuth(); // user should contain { username, role, name, email }
   const [isEditing, setIsEditing] = useState(false);
+
   const [formData, setFormData] = useState({
-    name: user.name,
-    email: user.email,
-    phone: '+1 234 567 8900',
-    location: 'New York, NY',
-    bio: 'Passionate about creating amazing user experiences and building scalable applications.',
-    department: 'Engineering',
-    joinDate: '2023-01-15',
-    skills: ['JavaScript', 'React', 'Node.js', 'Python', 'AWS']
+    name: '',
+    email: '',
+    phone: '',
+    location: '',
+    bio: '',
+    department: '',
+    joinDate: '',
+    skills: []
   });
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await axios.get(`http://localhost:8080/api/profile/${user.username}`);
+        if (res.data) {
+          setFormData({
+            ...formData,
+            ...res.data,
+            skills: res.data.skills ? res.data.skills.split(',').map(s => s.trim()) : [],
+          });
+        } else {
+          setFormData(prev => ({
+            ...prev,
+            name: user.name,
+            email: user.email
+          }));
+        }
+      } catch (err) {
+        console.error('Error fetching profile:', err);
+      }
+    };
+
+    fetchProfile();
+  }, [user.username]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -36,33 +63,42 @@ const Profile = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Here you would normally save to backend
-    setIsEditing(false);
+    try {
+      const payload = {
+        ...formData,
+        username: user.username,
+        skills: formData.skills.join(',')
+      };
+      await axios.post('http://localhost:8080/api/profile/save', payload);
+      setIsEditing(false);
+    } catch (err) {
+      console.error('Error saving profile:', err);
+    }
   };
 
   const getUserStats = () => {
     if (user.role === 'admin') {
       return [
-        { icon: User, label: 'Employees Managed', value: '24', color: 'primary' },
-        { icon: CheckCircle2, label: 'Projects Completed', value: '15', color: 'success' },
-        { icon: TrendingUp, label: 'Success Rate', value: '94%', color: 'info' },
-        { icon: Award, label: 'Awards', value: '5', color: 'warning' }
+        { icon: User, label: 'Employees Managed', value: '24' },
+        { icon: CheckCircle2, label: 'Projects Completed', value: '15' },
+        { icon: TrendingUp, label: 'Success Rate', value: '94%' },
+        { icon: Award, label: 'Awards', value: '5' }
       ];
     } else if (user.role === 'manager') {
       return [
-        { icon: User, label: 'Team Members', value: '8', color: 'primary' },
-        { icon: CheckCircle2, label: 'Projects Led', value: '12', color: 'success' },
-        { icon: TrendingUp, label: 'Team Performance', value: '87%', color: 'info' },
-        { icon: Clock, label: 'On-time Delivery', value: '92%', color: 'warning' }
+        { icon: User, label: 'Team Members', value: '8' },
+        { icon: CheckCircle2, label: 'Projects Led', value: '12' },
+        { icon: TrendingUp, label: 'Team Performance', value: '87%' },
+        { icon: Clock, label: 'On-time Delivery', value: '92%' }
       ];
     } else {
       return [
-        { icon: CheckCircle2, label: 'Tasks Completed', value: '89', color: 'success' },
-        { icon: Clock, label: 'On-time Rate', value: '96%', color: 'info' },
-        { icon: TrendingUp, label: 'Performance', value: '92%', color: 'warning' },
-        { icon: Award, label: 'Achievements', value: '7', color: 'primary' }
+        { icon: CheckCircle2, label: 'Tasks Completed', value: '89' },
+        { icon: Clock, label: 'On-time Rate', value: '96%' },
+        { icon: TrendingUp, label: 'Performance', value: '92%' },
+        { icon: Award, label: 'Achievements', value: '7' }
       ];
     }
   };
@@ -71,23 +107,17 @@ const Profile = () => {
     if (user.role === 'admin') {
       return [
         { action: 'Approved new employee onboarding', time: '2 hours ago' },
-        { action: 'Generated monthly performance report', time: '5 hours ago' },
-        { action: 'Reviewed project budget allocation', time: '1 day ago' },
-        { action: 'Conducted team meeting', time: '2 days ago' }
+        { action: 'Generated performance report', time: '5 hours ago' }
       ];
     } else if (user.role === 'manager') {
       return [
-        { action: 'Assigned new task to team member', time: '1 hour ago' },
-        { action: 'Reviewed code submission', time: '3 hours ago' },
-        { action: 'Updated project timeline', time: '6 hours ago' },
-        { action: 'Held sprint planning meeting', time: '1 day ago' }
+        { action: 'Assigned task to team member', time: '1 hour ago' },
+        { action: 'Updated project timeline', time: '3 hours ago' }
       ];
     } else {
       return [
-        { action: 'Completed API integration task', time: '30 minutes ago' },
-        { action: 'Submitted code for review', time: '2 hours ago' },
-        { action: 'Updated task status to completed', time: '4 hours ago' },
-        { action: 'Attended team standup meeting', time: '1 day ago' }
+        { action: 'Completed task', time: '30 minutes ago' },
+        { action: 'Updated task status', time: '2 hours ago' }
       ];
     }
   };
@@ -104,46 +134,44 @@ const Profile = () => {
               <User size={32} className="me-2" />
               My Profile
             </h1>
-            <p className="text-secondary mb-0">Manage your personal information and preferences</p>
+            <p className="text-secondary">Manage your personal information</p>
           </div>
         </div>
       </div>
 
       <div className="row">
-        {/* Profile Information */}
+        {/* Profile Info */}
         <div className="col-lg-4 mb-4">
           <div className="glass-card p-4 text-center h-100 fade-in-up">
             <div className="position-relative mb-3">
               <img
-                src="https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1"
+                src="https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg"
                 alt="Profile"
-                className="rounded-circle mb-3"
+                className="rounded-circle"
                 style={{ width: '120px', height: '120px', objectFit: 'cover' }}
               />
               <button className="btn glass-button btn-sm position-absolute" style={{ bottom: '10px', right: '35%' }}>
                 <Camera size={16} />
               </button>
             </div>
-            <h3 className="text-main mb-1">{formData.name}</h3>
-            <p className="text-secondary mb-2">{user.role.charAt(0).toUpperCase() + user.role.slice(1)}</p>
-            <span className="badge badge-primary mb-3">{formData.department}</span>
-            
-            <div className="text-start">
-              <div className="d-flex align-items-center text-secondary mb-2">
+            <h3 className="text-main">{formData.name}</h3>
+            <p className="text-secondary">{user.role}</p>
+            <div className="text-start mt-3">
+              <div className="d-flex align-items-center mb-2">
                 <Mail size={16} className="me-2" />
                 <span>{formData.email}</span>
               </div>
-              <div className="d-flex align-items-center text-secondary mb-2">
+              <div className="d-flex align-items-center mb-2">
                 <Phone size={16} className="me-2" />
                 <span>{formData.phone}</span>
               </div>
-              <div className="d-flex align-items-center text-secondary mb-2">
+              <div className="d-flex align-items-center mb-2">
                 <MapPin size={16} className="me-2" />
                 <span>{formData.location}</span>
               </div>
-              <div className="d-flex align-items-center text-secondary mb-3">
+              <div className="d-flex align-items-center mb-2">
                 <Calendar size={16} className="me-2" />
-                <span>Joined {formData.joinDate}</span>
+                <span>{formData.joinDate}</span>
               </div>
             </div>
 
@@ -157,13 +185,13 @@ const Profile = () => {
           </div>
         </div>
 
-        {/* Stats and Details */}
+        {/* Stats and Activities */}
         <div className="col-lg-8 mb-4">
           <div className="row mb-4">
             {userStats.map((stat, index) => (
               <div key={index} className="col-md-6 col-xl-3 mb-3">
-                <div className="stats-card fade-in-up" style={{ animationDelay: `${index * 0.1}s` }}>
-                  <stat.icon size={32} className="mb-2" />
+                <div className="stats-card fade-in-up">
+                  <stat.icon size={28} className="mb-2" />
                   <div className="stats-number">{stat.value}</div>
                   <div className="stats-label">{stat.label}</div>
                 </div>
@@ -176,147 +204,74 @@ const Profile = () => {
             <div className="col-md-6 mb-4">
               <div className="glass-card p-4 h-100 fade-in-up">
                 <h4 className="text-main mb-3">About Me</h4>
-                <p className="text-secondary mb-3">{formData.bio}</p>
-                <h6 className="text-main mb-2">Skills</h6>
+                <p>{formData.bio}</p>
+                <h6 className="text-main">Skills</h6>
                 <div className="d-flex flex-wrap gap-1">
-                  {formData.skills.map((skill, index) => (
-                    <span key={index} className="badge badge-glass">
-                      {skill}
-                    </span>
+                  {formData.skills.map((skill, i) => (
+                    <span key={i} className="badge badge-glass">{skill}</span>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Recent Activities */}
+            {/* Activities */}
             <div className="col-md-6 mb-4">
               <div className="glass-card p-4 h-100 fade-in-up">
                 <h4 className="text-main mb-3">Recent Activities</h4>
-                <div className="activities-list">
-                  {recentActivities.map((activity, index) => (
-                    <div key={index} className="activity-item mb-3 pb-3 border-bottom border-light-subtle">
-                      <div className="d-flex align-items-start">
-                        <div className="activity-dot bg-primary me-3 mt-1"></div>
-                        <div className="flex-grow-1">
-                          <p className="text-main mb-1">{activity.action}</p>
-                          <small className="text-secondary">{activity.time}</small>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                {recentActivities.map((a, i) => (
+                  <div key={i} className="mb-3 border-bottom pb-2">
+                    <p className="text-main mb-1">{a.action}</p>
+                    <small className="text-secondary">{a.time}</small>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Edit Profile Modal */}
+      {/* Edit Modal */}
       {isEditing && (
         <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-lg">
             <div className="modal-content modal-glass">
               <div className="modal-header">
-                <h5 className="modal-title text-main">Edit Profile</h5>
-                <button
-                  type="button"
-                  className="btn-close btn-close-white"
-                  onClick={() => setIsEditing(false)}
-                ></button>
+                <h5 className="modal-title">Edit Profile</h5>
+                <button type="button" className="btn-close btn-close-white" onClick={() => setIsEditing(false)} />
               </div>
               <div className="modal-body">
                 <form onSubmit={handleSubmit}>
                   <div className="row">
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label text-main">Full Name</label>
-                        <input
-                          type="text"
-                          className="form-control glass-input"
-                          name="name"
-                          value={formData.name}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </div>
+                    <div className="col-md-6 mb-3">
+                      <label className="form-label">Name</label>
+                      <input type="text" className="form-control glass-input" name="name" value={formData.name} onChange={handleInputChange} required />
                     </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label text-main">Email</label>
-                        <input
-                          type="email"
-                          className="form-control glass-input"
-                          name="email"
-                          value={formData.email}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </div>
+                    <div className="col-md-6 mb-3">
+                      <label className="form-label">Email</label>
+                      <input type="email" className="form-control glass-input" name="email" value={formData.email} onChange={handleInputChange} required />
                     </div>
-                  </div>
-                  <div className="row">
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label text-main">Phone</label>
-                        <input
-                          type="tel"
-                          className="form-control glass-input"
-                          name="phone"
-                          value={formData.phone}
-                          onChange={handleInputChange}
-                        />
-                      </div>
+                    <div className="col-md-6 mb-3">
+                      <label className="form-label">Phone</label>
+                      <input type="text" className="form-control glass-input" name="phone" value={formData.phone} onChange={handleInputChange} />
                     </div>
-                    <div className="col-md-6">
-                      <div className="mb-3">
-                        <label className="form-label text-main">Location</label>
-                        <input
-                          type="text"
-                          className="form-control glass-input"
-                          name="location"
-                          value={formData.location}
-                          onChange={handleInputChange}
-                        />
-                      </div>
+                    <div className="col-md-6 mb-3">
+                      <label className="form-label">Location</label>
+                      <input type="text" className="form-control glass-input" name="location" value={formData.location} onChange={handleInputChange} />
                     </div>
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label text-main">Bio</label>
-                    <textarea
-                      className="form-control glass-input"
-                      name="bio"
-                      value={formData.bio}
-                      onChange={handleInputChange}
-                      rows="3"
-                    ></textarea>
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label text-main">Skills (comma separated)</label>
-                    <input
-                      type="text"
-                      className="form-control glass-input"
-                      name="skills"
-                      value={formData.skills.join(', ')}
-                      onChange={(e) => setFormData(prev => ({ ...prev, skills: e.target.value.split(',').map(s => s.trim()) }))}
-                    />
+                    <div className="col-12 mb-3">
+                      <label className="form-label">Bio</label>
+                      <textarea className="form-control glass-input" name="bio" value={formData.bio} onChange={handleInputChange} rows="3" />
+                    </div>
+                    <div className="col-12 mb-3">
+                      <label className="form-label">Skills (comma separated)</label>
+                      <input type="text" className="form-control glass-input" value={formData.skills.join(', ')} onChange={(e) => setFormData(prev => ({ ...prev, skills: e.target.value.split(',').map(s => s.trim()) }))} />
+                    </div>
                   </div>
                 </form>
               </div>
               <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn glass-button"
-                  onClick={() => setIsEditing(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn glass-button primary"
-                  onClick={handleSubmit}
-                >
-                  Save Changes
-                </button>
+                <button type="button" className="btn glass-button" onClick={() => setIsEditing(false)}>Cancel</button>
+                <button type="submit" className="btn glass-button primary" onClick={handleSubmit}>Save Changes</button>
               </div>
             </div>
           </div>
